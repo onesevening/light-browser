@@ -1,0 +1,19 @@
+[package]
+name = "light-browser"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+windows-core = "0.101.0"
+windows-window = "0.101.0"
+windows-webview = { version = "0.101.0", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse", "Win32_Networking_WinHttp", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_Security", "Win32_System_Threading", "Win32_System_SystemServices", "Win32_System_Com", "Win32_UI_Shell"] }
+url = "2"
+
+[patch.crates-io]
+windows-webview = { path = "vendor/windows-webview" }
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

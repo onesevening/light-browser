@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser controls</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+      font-size: 13px;
+      --frame: #e8edf3;
+      --surface: #fff;
+      --field: #f1f4f8;
+      --text: #273344;
+      --muted: #697788;
+      --hover: #dce4ed;
+      --border: #d6dee8;
+      --accent: #3976c7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --frame: #222a34;
+        --surface: #303a46;
+        --field: #222b36;
+        --text: #e9eef5;
+        --muted: #a7b4c4;
+        --hover: #445161;
+        --border: #465260;
+        --accent: #8ab8ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: var(--surface); color: var(--text); user-select: none; -webkit-user-select: none; }
+    button, input { font: inherit; }
+    button { border: 0; color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .chrome { width: 100%; height: 100%; min-width: 270px; overflow: hidden; background: var(--frame); }
+    .titlebar { display: flex; align-items: stretch; height: 40px; padding-left: 7px; }
+    .tabs { display: flex; flex: 0 1 auto; min-width: 0; align-items: end; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { display: flex; flex: 0 1 210px; min-width: 90px; max-width: 210px; height: 33px; align-items: center; gap: 0; padding: 0 4px 0 7px; border-radius: 10px 10px 0 0; color: var(--muted); }
+    .tab:hover { background: var(--hover); color: var(--text); }
+    .tab.active, .tab.active:hover { background: var(--surface); color: var(--text); }
+    .tab-main { display: flex; min-width: 0; flex: 1; align-items: center; gap: 8px; height: 100%; padding: 0 4px; text-align: left; background: transparent; }
+    .tab-mark { flex: none; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 5px; opacity: .8; transform: rotate(-9deg); }
+    .tab-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .tab-close { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: transparent; }
+    .tab-close:hover { background: var(--hover); }
+    .icon-button { flex: none; display: grid; place-items: center; width: 34px; height: 32px; align-self: center; border-radius: 7px; background: transparent; }
+    .icon-button:hover:not(:disabled) { background: var(--hover); }
+    button:disabled { opacity: .38; cursor: default; }
+    svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .new-tab { margin: 2px 2px 0 5px; }
+    .drag-space { flex: 1 1 55px; min-width: 12px; cursor: default; }
+    .window-controls { display: flex; flex: none; height: 40px; }
+    .window-controls button { display: grid; place-items: center; width: 46px; height: 40px; border-radius: 0; background: transparent; }
+    .window-controls button:hover { background: var(--hover); }
+    .window-controls .quit:hover { background: #c42b35; color: #fff; }
+    .window-controls svg { width: 13px; height: 13px; stroke-width: 1.4; }
+    .toolbar { position: relative; display: flex; align-items: center; gap: 5px; height: 46px; padding: 0 11px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .toolbar .icon-button { width: 32px; height: 32px; }
+    .address { flex: 1; min-width: 0; height: 32px; padding: 0 13px; border: 1px solid transparent; border-radius: 16px; outline: 0; background: var(--field); color: var(--text); user-select: text; -webkit-user-select: text; }
+    .address:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent); }
+    .address::placeholder { color: var(--muted); }
+    .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; pointer-events: none; }
+    .progress-bar { width: 0; height: 100%; background: var(--accent); visibility: hidden; }
+    .downloads-panel { height: calc(100% - 86px); overflow-y: auto; background: var(--surface); border-top: 1px solid var(--border); }
+    .downloads-panel[hidden] { display: none; }
+    .downloads-heading { padding: 12px 16px 8px; font-weight: 600; }
+    .download-item { padding: 8px 16px; border-top: 1px solid var(--border); }
+    .download-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .download-status, .downloads-empty { color: var(--muted); font-size: 12px; }
+    .download-status { margin-top: 3px; }
+    .downloads-empty { padding: 12px 16px; }
+    @media (max-width: 520px) {
+      .titlebar { padding-left: 3px; }
+      .tab { min-width: 80px; }
+      .window-controls button { width: 36px; }
+      .drag-space { flex-basis: 12px; }
+      .toolbar { gap: 2px; padding: 0 6px; }
+    }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="m12.5 4.5-5.5 5.5 5.5 5.5M7.5 10h9"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 20 20"><path d="m7.5 4.5 5.5 5.5-5.5 5.5M12.5 10h-9"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 20 20"><path d="M16 9a6 6 0 1 0-.8 4M16 4v5h-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-downloads" viewBox="0 0 20 20"><path d="M10 3v10m-4-4 4 4 4-4M4 14v3h12v-3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+    <symbol id="i-min" viewBox="0 0 20 20"><path d="M4 10h12"/></symbol>
+    <symbol id="i-max" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="1"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 20 20"><path d="M7 5V3h10v10h-2M4 7h10v10H4z"/></symbol>
+  </svg>
+  <div class="chrome">
+    <div class="titlebar">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Tabs"></div>
+      <button class="icon-button new-tab" id="new-tab" type="button" title="New tab (Ctrl+T)" aria-label="New tab"><svg><use href="#i-plus"/></svg></button>
+      <div class="drag-space" id="drag-space" aria-hidden="true"></div>
+      <div class="window-controls">
+        <button id="minimize" type="button" title="Minimize" aria-label="Minimize"><svg><use href="#i-min"/></svg></button>
+        <button id="maximize" type="button" title="Maximize" aria-label="Maximize"><svg><use id="maximize-icon" href="#i-max"/></svg></button>
+        <button class="quit" id="quit" type="button" title="Close window" aria-label="Close window"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="icon-button" id="back" type="button" title="Back (Alt+Left)" aria-label="Back" disabled><svg><use href="#i-back"/></svg></button>
+      <button class="icon-button" id="forward" type="button" title="Forward (Alt+Right)" aria-label="Forward" disabled><svg><use href="#i-forward"/></svg></button>
+      <button class="icon-button" id="reload" type="button" title="Reload" aria-label="Reload"><svg><use href="#i-reload"/></svg></button>
+      <input class="address" id="address" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Address and search" placeholder="Search or enter address">
+      <button class="icon-button" id="downloads" type="button" title="Downloads" aria-label="Downloads" aria-expanded="false" aria-controls="downloads-panel"><svg><use href="#i-downloads"/></svg></button>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+    </div>
+    <div class="downloads-panel" id="downloads-panel" hidden>
+      <div class="downloads-heading">Downloads</div>
+      <div id="downloads-list"></div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      'use strict';
+      const bridge = window.chrome.webview;
+      const send = command => bridge.postMessage(command);
+      const tabsElement = document.getElementById('tabs');
+      const address = document.getElementById('address');
+      const back = document.getElementById('back');
+      const forward = document.getElementById('forward');
+      const maximize = document.getElementById('maximize');
+      const downloadsButton = document.getElementById('downloads');
+      const downloadsPanel = document.getElementById('downloads-panel');
+      const downloadsList = document.getElementById('downloads-list');
+      const progressBar = document.getElementById('progress-bar');
+      let loading = false;
+      let progressGeneration = 0;
+      let progressTimeout;
+      let tabs = [];
+      let active = -1;
+      let currentUrl = '';
+
+      document.getElementById('new-tab').addEventListener('click', () => send('new'));
+      document.getElementById('reload').addEventListener('click', () => send('reload'));
+      downloadsButton.addEventListener('click', () => send('downloads'));
+      back.addEventListener('click', () => send('back'));
+      forward.addEventListener('click', () => send('forward'));
+      document.getElementById('minimize').addEventListener('click', () => send('minimize'));
+      maximize.addEventListener('click', () => send('maximize'));
+      document.getElementById('quit').addEventListener('click', () => send('quit'));
+      document.getElementById('drag-space').addEventListener('pointerdown', event => {
+        if (event.button === 0 && event.isPrimary) send('drag');
+      });
+
+      address.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          send('go:' + address.value.trim());
+          address.blur();
+        } else if (event.key === 'Escape') {
+          address.value = currentUrl;
+          address.blur();
+        }
+      });
+
+      document.addEventListener('keydown', event => {
+        if (!event.ctrlKey || event.altKey || event.metaKey) return;
+        const key = event.key.toLowerCase();
+        if (key === 'l') {
+          event.preventDefault();
+          address.focus();
+          address.select();
+        } else if (key === 't') {
+          event.preventDefault();
+          send('new');
+        } else if (key === 'w') {
+          event.preventDefault();
+          if (tabs.some(tab => tab.id === active)) send('close:' + active);
+        } else if (key === 'tab') {
+          event.preventDefault();
+          if (tabs.length === 0) return;
+          const index = tabs.findIndex(tab => tab.id === active);
+          const next = (index + (event.shiftKey ? tabs.length - 1 : 1)) % tabs.length;
+          send('select:' + tabs[next].id);
+        }
+      });
+
+      function updateProgress(nextLoading) {
+        if (nextLoading === loading) return;
+        loading = nextLoading;
+        const generation = ++progressGeneration;
+        clearTimeout(progressTimeout);
+        if (loading) {
+          progressBar.style.transition = 'none';
+          progressBar.style.width = '0';
+          progressBar.style.visibility = 'visible';
+          // Commit the reset before transitioning, including on rapid consecutive loads.
+          void progressBar.offsetWidth;
+          requestAnimationFrame(() => {
+            if (generation !== progressGeneration) return;
+            progressBar.style.transition = 'width 10s ease-out';
+            progressBar.style.width = '90%';
+          });
+        } else {
+          progressBar.style.transition = 'width 180ms ease-out';
+          progressBar.style.width = '100%';
+          progressTimeout = setTimeout(() => {
+            if (generation !== progressGeneration) return;
+            progressBar.style.visibility = 'hidden';
+            progressBar.style.transition = 'none';
+            progressBar.style.width = '0';
+          }, 220);
+        }
+      }
+
+      function renderDownloads(items) {
+        const fragment = document.createDocumentFragment();
+        if (!Array.isArray(items) || items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'downloads-empty';
+          empty.textContent = 'No downloads';
+          fragment.append(empty);
+        } else {
+          for (const item of items) {
+            const row = document.createElement('div');
+            row.className = 'download-item';
+            const name = document.createElement('div');
+            name.className = 'download-name';
+            name.textContent = typeof item.name === 'string' ? item.name : '';
+            const status = document.createElement('div');
+            status.className = 'download-status';
+            status.textContent = typeof item.status === 'string' ? item.status : '';
+            row.append(name, status);
+            fragment.append(row);
+          }
+        }
+        downloadsList.replaceChildren(fragment);
+      }
+
+      function render(state) {
+        tabs = Array.isArray(state.tabs) ? state.tabs.filter(tab => Number.isSafeInteger(tab.id)) : [];
+        active = state.active;
+        const fragment = document.createDocumentFragment();
+        for (const tab of tabs) {
+          const item = document.createElement('div');
+          item.className = 'tab' + (tab.id === active ? ' active' : '');
+          item.setAttribute('role', 'presentation');
+          const select = document.createElement('button');
+          select.type = 'button';
+          select.className = 'tab-main';
+          select.setAttribute('role', 'tab');
+          select.setAttribute('aria-selected', String(tab.id === active));
+          select.title = typeof tab.title === 'string' ? tab.title : 'New tab';
+          select.setAttribute('aria-label', select.title);
+          const mark = document.createElement('span');
+          mark.className = 'tab-mark';
+          mark.setAttribute('aria-hidden', 'true');
+          const label = document.createElement('span');
+          label.className = 'tab-label';
+          label.textContent = select.title;
+          select.append(mark, label);
+          select.addEventListener('click', () => send('select:' + tab.id));
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.className = 'tab-close';
+          close.title = 'Close tab';
+          close.setAttribute('aria-label', 'Close ' + select.title);
+          close.innerHTML = '<svg aria-hidden="true"><use href="#i-close"/></svg>';
+          close.addEventListener('click', event => {
+            event.stopPropagation();
+            send('close:' + tab.id);
+          });
+          item.append(select, close);
+          fragment.append(item);
+        }
+        tabsElement.replaceChildren(fragment);
+        currentUrl = typeof state.url === 'string' ? state.url : '';
+        if (document.activeElement !== address) address.value = currentUrl;
+        back.disabled = !state.canBack;
+        forward.disabled = !state.canForward;
+        const maximized = !!state.maximized;
+        maximize.title = maximized ? 'Restore' : 'Maximize';
+        maximize.setAttribute('aria-label', maximize.title);
+        document.getElementById('maximize-icon').setAttribute('href', maximized ? '#i-restore' : '#i-max');
+        updateProgress(!!state.loading);
+        downloadsPanel.hidden = !state.downloadsOpen;
+        downloadsButton.setAttribute('aria-expanded', String(!!state.downloadsOpen));
+      }
+
+      bridge.addEventListener('message', event => {
+        if (!event.data) return;
+        if (event.data.type === 'state') render(event.data);
+        else if (event.data.type === 'downloads') renderDownloads(event.data.items);
+      });
+      renderDownloads([]);
+      send('ready');
+    })();
+  </script>
+</body>
+</html>
